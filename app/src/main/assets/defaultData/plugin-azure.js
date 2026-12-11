@@ -64,7 +64,19 @@ let PluginJS = {
 }
 
 function escapeXml(s) {
-    return s.replace(/'/g, '&apos;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/&/g, '&amp;').replace(/\//g, '').replace(/\\/g, '');
+    // 注意：不能直接用 s.replace(/正则/g, ...)。
+    // s 可能是 Java String（例如来自插件请求参数），Rhino 会把它当作 Java 对象
+    // 去匹配 String.replace 的多个重载，导致「选择不明确」的歧义错误。
+    // 因此先转成 JS 原生字符串，再用 split/join 逐个替换。
+    let t = "" + s;
+    t = t.split("&").join("&amp;");
+    t = t.split("<").join("&lt;");
+    t = t.split(">").join("&gt;");
+    t = t.split("'").join("&apos;");
+    t = t.split('"').join("&quot;");
+    t = t.split("/").join("");
+    t = t.split("\\").join("");
+    return t;
 }
 
 function checkKeyRegion() {

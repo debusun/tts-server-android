@@ -1,5 +1,6 @@
 package com.github.jing332.tts_server_android.compose.systts.plugin
 
+import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Output
 import androidx.compose.material3.Checkbox
@@ -81,6 +83,11 @@ fun PluginManagerScreen(sharedVM: SharedViewModel, onFinishActivity: () -> Unit)
     var showImportConfig by remember { mutableStateOf(false) }
     if (showImportConfig) {
         PluginImportBottomSheet(onDismissRequest = { showImportConfig = false })
+    }
+
+    var showImportVoicePack by remember { mutableStateOf(false) }
+    if (showImportVoicePack) {
+        VoicePackImportDialog(onDismissRequest = { showImportVoicePack = false })
     }
 
     var showExportConfig by remember { mutableStateOf<List<Plugin>?>(null) }
@@ -170,6 +177,16 @@ fun PluginManagerScreen(sharedVM: SharedViewModel, onFinishActivity: () -> Unit)
                                 },
                                 leadingIcon = {
                                     Icon(Icons.AutoMirrored.Filled.Input, null)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(id = R.string.import_voice_pack)) },
+                                onClick = {
+                                    showOptions = false
+                                    showImportVoicePack = true
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.FolderOpen, null)
                                 }
                             )
                             DropdownMenuItem(

@@ -6,6 +6,7 @@ import androidx.compose.material.icons.automirrored.filled.ManageSearch
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.ContentCut
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Output
 import androidx.compose.material.icons.filled.Speed
@@ -27,6 +28,7 @@ import com.github.jing332.compose.widgets.CheckedMenuItem
 import com.github.jing332.tts_server_android.R
 import com.github.jing332.tts_server_android.compose.asAppCompatActivity
 import com.github.jing332.tts_server_android.compose.systts.plugin.PluginManagerActivity
+import com.github.jing332.tts_server_android.compose.systts.plugin.VoicePackImportDialog
 import com.github.jing332.tts_server_android.compose.systts.replace.ReplaceManagerActivity
 import com.github.jing332.tts_server_android.compose.systts.speechrule.SpeechRuleManagerActivity
 import com.github.jing332.tts_server_android.conf.SystemTtsConfig
@@ -45,6 +47,10 @@ internal fun MenuMoreOptions(
     var showImportSheet by remember { mutableStateOf(false) }
     if (showImportSheet)
         ListImportBottomSheet(onDismissRequest = { showImportSheet = false })
+
+    var showImportVoicePack by remember { mutableStateOf(false) }
+    if (showImportVoicePack)
+        VoicePackImportDialog(onDismissRequest = { showImportVoicePack = false })
 
     var showAudioParamsDialog by remember { mutableStateOf(false) }
     if (showAudioParamsDialog)
@@ -141,6 +147,16 @@ internal fun MenuMoreOptions(
         )
 
         HorizontalDivider()
+        DropdownMenuItem(text = {
+            Text(stringResource(id = R.string.import_voice_pack))
+        }, onClick = {
+            onDismissRequest()
+            showImportVoicePack = true },
+            leadingIcon = {
+                Icon(Icons.Default.FolderOpen, null)
+            }
+        )
+
         DropdownMenuItem(text = {
             Text(stringResource(id = R.string.import_config))
         }, onClick = {

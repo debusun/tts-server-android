@@ -68,26 +68,68 @@ android {
 
     signingConfigs {
         release {
-            // read sign from local.properties
+            // 优先使用 local.properties 中配置的签名；
+            // 未配置时自动生成一份默认签名，保证克隆后可直接构建与安装。
             Properties pro = new Properties()
-            InputStream input = project.rootProject.file("local.properties").newDataInputStream()
-            pro.load(input)
-            storeFile file(pro.getProperty("KEY_PATH"))
-            storePassword pro.getProperty("KEY_PASSWORD")
-            keyAlias pro.getProperty("ALIAS_NAME")
-            keyPassword pro.getProperty("ALIAS_PASSWORD")
+            def localPropertiesFile = project.rootProject.file("local.properties")
+            if (localPropertiesFile.exists()) {
+                localPropertiesFile.withInputStream { pro.load(it) }
+            }
+            def keyPath = pro.getProperty("KEY_PATH")
+            if (keyPath != null && !keyPath.trim().isEmpty()) {
+                storeFile project.rootProject.file(keyPath)
+                storePassword pro.getProperty("KEY_PASSWORD")
+                keyAlias pro.getProperty("ALIAS_NAME")
+                keyPassword pro.getProperty("ALIAS_PASSWORD")
+            } else {
+                // 默认签名：与 Android 官方 debug keystore 保持一致
+                def defaultKeystore = project.rootProject.file("keystore.jks")
+                if (!defaultKeystore.exists()) {
+                    def keytool = new File(
+                        System.getProperty("java.home"),
+                        "bin/keytool" + (System.getProperty("os.name").toLowerCase().contains("win") ? ".exe" : "")
+                    )
+                    if (keytool.exists()) {
+                        def cmd = [
+                            keytool.absolutePath,
+                            "-genkeypair", "-v",
+                            "-keystore", defaultKeystore.absolutePath,
+                            "-alias", "androiddebugkey",
+                            "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000",
+                            "-storepass", "android", "-keypass", "android",
+                            "-dname", "CN=Android Debug,O=Android,C=US"
+                        ]
+                        def proc = new ProcessBuilder(cmd).redirectErrorStream(true).start()
+                        proc.inputStream.eachLine { println("[TTS Server] keytool: " + it) }
+                        def result = proc.waitFor()
+                        if (result != 0) {
+                            println("[TTS Server] 生成默认签名文件失败, exit code: " + result)
+                        }
+                    }
+                }
+                if (defaultKeystore.exists()) {
+                    storeFile defaultKeystore
+                    storePassword "android"
+                    keyAlias "androiddebugkey"
+                    keyPassword "android"
+                }
+            }
         }
     }
 
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            if (signingConfigs.release.storeFile != null) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {
-            signingConfig signingConfigs.release
+            if (signingConfigs.release.storeFile != null) {
+                signingConfig signingConfigs.release
+            }
             applicationIdSuffix ".debug"
             versionNameSuffix "_debug"
         }

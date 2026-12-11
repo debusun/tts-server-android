@@ -90,6 +90,10 @@
     <string name="add_config">添加配置</string>
     <string name="import_config">导入</string>
     <string name="export_config">导出</string>
+    <string name="import_voice_pack">导入语音包</string>
+    <string name="voice_pack_import_desc">导入旧版 MultiTTS 语音包（ZIP 格式，含 config.yaml）。导入的发音人会生成到新的分组，并绑定 Edge 朗读插件。</string>
+    <string name="voice_pack_import_success">已导入 %1$d 个发音人</string>
+    <string name="voice_pack_invalid">不是有效的 MultiTTS 语音包（缺少 config.yaml）</string>
     <string name="copy" tools:ignore="PrivateResource">复制</string>
     <string name="follow_system_or_read_aloud_app">跟随系统或朗读应用</string>
     <string name="raw_format_is_play_while_downloading">Raw格式为边下边播模式</string>

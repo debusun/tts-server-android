@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.os.Process
+import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.content.ContextCompat.startActivity
 import androidx.core.graphics.drawable.toBitmap
@@ -19,11 +20,13 @@ import coil3.request.crossfade
 import com.github.jing332.compose.widgets.AsyncCircleImageSettings
 import com.github.jing332.database.entities.systts.SystemTtsV2
 import com.github.jing332.tts_server_android.App.Companion.context
+import com.github.jing332.tts_server_android.compose.systts.plugin.BuiltinPluginInstaller
 import com.github.jing332.tts_server_android.constant.AppConst
 import com.github.jing332.tts_server_android.model.hanlp.HanlpManager
 import com.petterp.floatingx.FloatingX
 import com.petterp.floatingx.compose.enableComposeSupport
 import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import kotlin.properties.Delegates
@@ -69,6 +72,18 @@ class App : Application() {
                 context.getExternalFilesDir("hanlp")?.absolutePath
                     ?: "/data/data/$packageName/files/hanlp"
             )
+        }
+
+        // 自动安装内置的 Edge 朗读插件与内置语音包
+        Log.i(TAG, "App.onCreate: 开始安装内置资源")
+        GlobalScope.launch(Dispatchers.IO) {
+            runCatching {
+                BuiltinPluginInstaller.install(this@App)
+            }.onSuccess {
+                Log.i(TAG, "App.onCreate: 安装内置资源完成, changed=$it")
+            }.onFailure {
+                Log.e(TAG, "App.onCreate: 安装内置资源失败", it)
+            }
         }
     }
 
