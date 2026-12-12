@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -71,6 +72,7 @@ internal fun Item(
 
     standby: Boolean,
     enabled: Boolean,
+    nameUnavailable: Boolean = false,
     onEnabledChange: (Boolean) -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -156,6 +158,8 @@ internal fun Item(
             Text(
                 limitedName,
                 style = MaterialTheme.typography.titleMedium,
+                color = if (nameUnavailable) MaterialTheme.colorScheme.error
+                else Color.Unspecified,
                 maxLines = 1,
                 textAlign = TextAlign.Start,
                 fontWeight = FontWeight.Bold,

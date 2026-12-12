@@ -51,6 +51,7 @@ private fun TextFieldSelectionDialog(
     values: List<Any>,
     entries: List<String>,
     icons: List<Any?> = emptyList(),
+    errorEntries: List<Boolean> = emptyList(),
     enabled: Boolean = true,
 
     onSelectedChange: (key: Any, value: String) -> Unit,
@@ -72,6 +73,7 @@ private fun TextFieldSelectionDialog(
             values = values,
             entries = entries,
             icons = icons,
+            errorEntries = errorEntries,
             onClick = { v, entry ->
                 onSelectedChange.invoke(v, entry)
                 expanded = false
@@ -143,6 +145,7 @@ fun AppSpinner(
     values: List<Any>,
     entries: List<String>,
     icons: List<Any?> = emptyList(),
+    errorEntries: List<Boolean> = emptyList(),
     maxDropDownCount: Int = ComposeWidgetSettings.maxDropDownCount,
     enabled: Boolean = true,
 
@@ -176,6 +179,7 @@ fun AppSpinner(
             values = values,
             entries = entries,
             icons = icons,
+            errorEntries = errorEntries,
             enabled = enabled,
             onValueSame = onValueSame,
             onSelectedChange = onSelectedChange,
@@ -190,6 +194,7 @@ fun AppSpinner(
             values = values,
             entries = entries,
             icons = icons,
+            errorEntries = errorEntries,
             enabled = enabled,
             onSelectedChange = onSelectedChange,
             onValueSame = onValueSame,

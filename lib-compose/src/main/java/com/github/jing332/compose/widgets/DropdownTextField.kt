@@ -66,6 +66,7 @@ fun DropdownTextField(
     values: List<Any>,
     entries: List<String>,
     icons: List<Any?> = emptyList(),
+    errorEntries: List<Boolean> = emptyList(),
     enabled: Boolean = true,
     leadingIcon: @Composable (() -> Unit)? = null,
     onValueSame: (current: Any, new: Any) -> Boolean = { current, new -> current == new },
@@ -142,6 +143,8 @@ fun DropdownTextField(
                         text = {
                             Text(
                                 text,
+                                color = if (errorEntries.getOrNull(index) == true)
+                                    MaterialTheme.colorScheme.error else Color.Unspecified,
                                 fontWeight = if (checked) FontWeight.Bold else FontWeight.Normal
                             )
                         },

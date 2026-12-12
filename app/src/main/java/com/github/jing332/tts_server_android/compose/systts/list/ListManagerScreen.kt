@@ -208,6 +208,7 @@ internal fun ListManagerScreen(
     }
 
     val models by vm.list.collectAsStateWithLifecycle()
+    val unavailableVoiceKeys by vm.unavailableVoiceKeys.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     LazyListIndexStateSaver(models = models, listState = listState)
 
@@ -345,7 +346,12 @@ internal fun ListManagerScreen(
                     }
 
                     if (g.isExpanded) {
-                        itemsIndexed(groupWithSystemTts.list.sortedBy { it.order },
+                        itemsIndexed(
+                            groupWithSystemTts.list.sortedWith(
+                                compareBy(
+                                    { isVoiceUnavailable(it, unavailableVoiceKeys) },
+                                    { it.order })
+                            ),
                             key = { _, v -> "${g.id}_${v.id}" }) { _, item ->
                             if (g.id == 1L) println(item.displayName + ", " + item.order)
 
@@ -366,6 +372,10 @@ internal fun ListManagerScreen(
                                     type = descriptor.type,
                                     standby = descriptor.standby,
                                     enabled = item.isEnabled,
+                                    nameUnavailable = isVoiceUnavailable(
+                                        item,
+                                        unavailableVoiceKeys
+                                    ),
                                     onEnabledChange = {
                                         vm.updateTtsEnabled(item, it)
                                         if (it) SystemTtsService.notifyUpdateConfig()
@@ -433,4 +443,11 @@ internal fun ListManagerScreen(
 
         }
     }
+}
+
+/** 配置里的插件音色在线上不存在时返回 true（用于标红并沉底） */
+private fun isVoiceUnavailable(item: SystemTtsV2, keys: Set<String>): Boolean {
+    val source = (item.config as? TtsConfigurationDTO)?.source as? PluginTtsSource
+        ?: return false
+    return "${source.pluginId}|${source.voice}" in keys
 }

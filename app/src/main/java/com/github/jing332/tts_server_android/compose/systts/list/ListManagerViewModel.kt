@@ -9,7 +9,10 @@ import com.github.jing332.database.entities.AbstractListGroup.Companion.DEFAULT_
 import com.github.jing332.database.entities.systts.GroupWithSystemTts
 import com.github.jing332.database.entities.systts.SystemTtsV2
 import com.github.jing332.database.entities.systts.TtsConfigurationDTO
+import com.github.jing332.database.entities.systts.source.PluginTtsSource
+import com.github.jing332.tts.speech.plugin.engine.TtsPluginUiEngineV2
 import com.github.jing332.tts_server_android.R
+import com.github.jing332.tts_server_android.app
 import com.github.jing332.tts_server_android.conf.SystemTtsConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,14 +33,69 @@ class ListManagerViewModel : ViewModel() {
         )
     val list: StateFlow<List<GroupWithSystemTts>> get() = _list
 
+    /** pluginId -> 线上可用的音色 id；未解析成功的插件不在表内，此时不做标记 */
+    private val availableVoices = mutableMapOf<String, Set<String>>()
+
+    /** 线上不可用的音色，key = "pluginId|voice" */
+    private val _unavailableVoiceKeys = MutableStateFlow<Set<String>>(emptySet())
+    val unavailableVoiceKeys: StateFlow<Set<String>> get() = _unavailableVoiceKeys
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             dbm.systemTtsV2.updateAllOrder()
             dbm.systemTtsV2.flowAllGroupWithTts().conflate().collect {
                 Log.d(TAG, "update list: ${it.size}")
+                loadVoiceAvailability(it)
+                _unavailableVoiceKeys.tryEmit(buildUnavailableVoiceKeys(it))
                 _list.tryEmit(it)
             }
         }
+    }
+
+    private fun pluginSources(groups: List<GroupWithSystemTts>): List<PluginTtsSource> {
+        val result = mutableListOf<PluginTtsSource>()
+        groups.forEach { group ->
+            group.list.forEach { systts ->
+                val source = (systts.config as? TtsConfigurationDTO)?.source as? PluginTtsSource
+                if (source != null) result += source
+            }
+        }
+        return result
+    }
+
+    private fun loadVoiceAvailability(groups: List<GroupWithSystemTts>) {
+        pluginSources(groups).map { it.pluginId }.distinct().forEach { pluginId ->
+            if (availableVoices.containsKey(pluginId)) return@forEach
+
+            runCatching {
+                val plugin = dbm.pluginDao.getEnabled(pluginId = pluginId)
+                    ?: error("plugin $pluginId not found")
+                TtsPluginUiEngineV2(app, plugin).apply {
+                    eval()
+                    onLoadData()
+                }.getVoiceAvailability()
+            }.onSuccess { availability ->
+                if (availability.isNotEmpty())
+                    availableVoices[pluginId] = availability.filterValues { it }.keys
+            }.onFailure {
+                Log.w(TAG, "load voice availability failed: $pluginId, ${it.message}")
+            }
+        }
+    }
+
+    private fun buildUnavailableVoiceKeys(groups: List<GroupWithSystemTts>): Set<String> {
+        val keys = mutableSetOf<String>()
+        pluginSources(groups).forEach { source ->
+            val available = availableVoices[source.pluginId] ?: return@forEach
+            if (source.voice !in available) keys += "${source.pluginId}|${source.voice}"
+        }
+        return keys
+    }
+
+    fun isVoiceUnavailable(systts: SystemTtsV2): Boolean {
+        val source = (systts.config as? TtsConfigurationDTO)?.source as? PluginTtsSource
+            ?: return false
+        return "${source.pluginId}|${source.voice}" in _unavailableVoiceKeys.value
     }
 
     fun updateTtsEnabled(
@@ -134,8 +192,9 @@ class ListManagerViewModel : ViewModel() {
     }
 
     private fun findListInGroup(groupId: Long): List<SystemTtsV2> {
-        return list.value.find { it.group.id == groupId }?.list?.sortedBy { it.order }
-            ?: emptyList()
+        return list.value.find { it.group.id == groupId }?.list?.sortedWith(
+            compareBy({ isVoiceUnavailable(it) }, { it.order })
+        ) ?: emptyList()
     }
 
     fun checkListData(context: Context) {

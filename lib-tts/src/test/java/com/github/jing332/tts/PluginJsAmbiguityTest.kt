@@ -1,5 +1,6 @@
 package com.github.jing332.tts
 
+import com.github.jing332.tts.speech.plugin.engine.TtsPluginUiEngineV2
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -273,6 +274,54 @@ class PluginJsAmbiguityTest {
             assertEquals(true, prop("isAudio"))
             assertEquals(payload.size, (prop("audioLength") as Number).toInt())
             assertEquals(2 + header.length, (prop("audioStart") as Number).toInt())
+        }
+    }
+
+    /**
+     * 线上列表未提供的语言/音色：加 ⛔ 前缀供 App 标红，并排在列表末尾。
+     */
+    @Test
+    fun edgePluginMarksUnavailableEntriesLast() {
+        val script = loadPlugin("plugin-edge.js") ?: return
+        withRhino(script) { cx, global ->
+            cx.evaluateString(
+                global,
+                "voices = [" +
+                    "{ShortName:'zh-CN-AAA',Locale:'zh-CN',FriendlyName:'可用',Available:true}," +
+                    "{ShortName:'zh-CN-ZZZ',Locale:'zh-CN',FriendlyName:'下线',Available:false}," +
+                    "{ShortName:'yue-CN-Gone',Locale:'yue-CN',FriendlyName:'粤语下线',Available:false}" +
+                    "];",
+                "t.js", 1, null
+            )
+
+            val ordered = cx.evaluateString(
+                global,
+                "var out=[]; var m=EditorJS.getVoices('zh-CN'); for (var k in m) out.push(k); out.join(',')",
+                "t.js", 1, null
+            ).toString()
+            assertEquals("zh-CN-AAA,zh-CN-ZZZ", ordered)
+
+            val marked = cx.evaluateString(
+                global,
+                "var m2=EditorJS.getVoices('zh-CN'); m2['zh-CN-ZZZ'].indexOf(MARK_UNAVAILABLE_PREFIX) === 0",
+                "t.js", 1, null
+            )
+            assertEquals(true, marked)
+
+            val locales = cx.evaluateString(
+                global, "EditorJS.getLocales().join(',')", "t.js", 1, null
+            ).toString()
+            assertEquals(
+                "zh-CN,${TtsPluginUiEngineV2.UNAVAILABLE_MARK}yue-CN",
+                locales
+            )
+
+            val availability = cx.evaluateString(
+                global,
+                "var a=EditorJS.getVoiceAvailability(); a['zh-CN-AAA'] + ',' + a['zh-CN-ZZZ'] + ',' + a['yue-CN-Gone']",
+                "t.js", 1, null
+            ).toString()
+            assertEquals("true,false,false", availability)
         }
     }
 }

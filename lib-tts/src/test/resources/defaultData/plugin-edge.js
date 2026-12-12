@@ -21,6 +21,9 @@ const VOICE_LIST_URL = "https://" + HOST + "/consumer/speech/synthesize/readalou
 const OUTPUT_FORMAT = "audio-24khz-48kbitrate-mono-mp3";
 const SAMPLE_RATE = 24000;
 
+// 线上列表未提供的语言/音色加此前缀：App 端据此标红并排在列表末尾
+const MARK_UNAVAILABLE_PREFIX = "⛔ ";
+
 let voices = [];
 
 // ------------------------------------------------------------------ 工具函数
@@ -429,26 +432,58 @@ let EditorJS = {
         return true;
     },
 
+    // 线上未提供的语言/音色统一加此前缀：App 端据此标红并排到列表末尾
     "getLocales": function () {
-        let locales = [];
+        let order = [];
+        let hasAvailable = {};
         for (let i = 0; i < voices.length; i++) {
             let loc = voices[i]["Locale"];
-            if (loc && locales.indexOf(loc) < 0) locales.push(loc);
+            if (!loc) continue;
+            if (order.indexOf(loc) < 0) {
+                order.push(loc);
+                hasAvailable[loc] = false;
+            }
+            if (voices[i]["Available"] !== false) hasAvailable[loc] = true;
         }
-        locales.sort();
-        return locales;
+        let available = [], unavailable = [];
+        for (let i = 0; i < order.length; i++) {
+            let loc = order[i];
+            if (hasAvailable[loc]) available.push(loc);
+            else unavailable.push(MARK_UNAVAILABLE_PREFIX + loc);
+        }
+        available.sort();
+        unavailable.sort();
+        return available.concat(unavailable);
+    },
+
+    // 供系统 TTS 列表判断配置里的音色线上是否可用（true=线上提供）
+    "getVoiceAvailability": function () {
+        let result = {};
+        for (let i = 0; i < voices.length; i++) {
+            let v = voices[i];
+            if (!v || !v["ShortName"]) continue;
+            result[v["ShortName"]] = v["Available"] !== false;
+        }
+        return result;
     },
 
     "getVoices": function (locale) {
-        let result = {};
+        let available = {};
+        let unavailable = {};
         for (let i = 0; i < voices.length; i++) {
             let v = voices[i];
             if (locale && v["Locale"] !== locale) continue;
             let name = v["ShortName"];
             let label = v["FriendlyName"] ? v["ShortName"] + " (" + v["FriendlyName"] + ")" : v["ShortName"];
-            result[name] = label;
+            if (v["Available"] === false) {
+                unavailable[name] = MARK_UNAVAILABLE_PREFIX + label;
+            } else {
+                available[name] = label;
+            }
         }
-        return result;
+        // 线上未提供的音色排在末尾
+        for (let name in unavailable) available[name] = unavailable[name];
+        return available;
     },
 
     "onLoadData": function () {

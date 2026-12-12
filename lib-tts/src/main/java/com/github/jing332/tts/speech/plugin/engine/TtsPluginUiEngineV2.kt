@@ -9,6 +9,7 @@ import com.github.jing332.database.entities.plugin.Plugin
 import com.github.jing332.script.toMap
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.mozilla.javascript.ScriptRuntime
+import org.mozilla.javascript.Scriptable
 import org.mozilla.javascript.ScriptableObject
 import java.util.Locale
 import kotlin.to
@@ -22,12 +23,16 @@ class TtsPluginUiEngineV2(context: Context, plugin: Plugin) : TtsPluginEngineV2(
 
         const val FUNC_LOCALES = "getLocales"
         const val FUNC_VOICES = "getVoices"
+        const val FUNC_VOICE_AVAILABILITY = "getVoiceAvailability"
 
         const val FUNC_ON_LOAD_UI = "onLoadUI"
         const val FUNC_ON_LOAD_DATA = "onLoadData"
         const val FUNC_ON_VOICE_CHANGED = "onVoiceChanged"
 
         const val OBJ_UI_JS = "EditorJS"
+
+        /** 插件用它标记线上列表未提供的语言/音色，App 端据此标红并排在末尾 */
+        const val UNAVAILABLE_MARK = "⛔ "
     }
 
     fun dp(px: Int): Int {
@@ -71,22 +76,33 @@ class TtsPluginUiEngineV2(context: Context, plugin: Plugin) : TtsPluginEngineV2(
         }
     }
 
-    fun getLocales(): Map<String, String> {
+    fun getLocales(): List<LocaleItem> {
         return engine.invokeMethod(editUiJsObject, FUNC_LOCALES).run {
             when (this) {
-                is List<*> -> this.associate {
-                    val locale = Locale.forLanguageTag(it.toString())
-                    val displayName = locale.country.toCountryFlagEmoji() + " " + locale.displayName
-                    it.toString() to displayName
+                is List<*> -> this.mapNotNull {
+                    val raw = it?.toString() ?: return@mapNotNull null
+                    val available = !raw.startsWith(UNAVAILABLE_MARK)
+                    val tag = raw.removePrefix(UNAVAILABLE_MARK)
+                    val locale = Locale.forLanguageTag(tag)
+                    LocaleItem(
+                        id = tag,
+                        name = locale.country.toCountryFlagEmoji() + " " + locale.displayName,
+                        available = available
+                    )
                 }
 
                 is Map<*, *> -> {
-                    this.map { (key, value) ->
-                        key.toString() to value.toString()
-                    }.toMap()
+                    this.mapNotNull { (key, value) ->
+                        val raw = key?.toString() ?: return@mapNotNull null
+                        LocaleItem(
+                            id = raw.removePrefix(UNAVAILABLE_MARK),
+                            name = value?.toString() ?: "",
+                            available = !raw.startsWith(UNAVAILABLE_MARK)
+                        )
+                    }
                 }
 
-                else -> emptyMap()
+                else -> emptyList()
             }
         }
     }
@@ -108,13 +124,34 @@ class TtsPluginUiEngineV2(context: Context, plugin: Plugin) : TtsPluginEngineV2(
                             name = value.get("name")?.toString() ?: name
                         }
 
-
-                        Voice(key.toString(), name.toString(), icon)
+                        val available = !name.startsWith(UNAVAILABLE_MARK)
+                        Voice(
+                            id = key.toString(),
+                            name = name.removePrefix(UNAVAILABLE_MARK),
+                            icon = icon,
+                            available = available
+                        )
                     }
                 }
 
                 else -> emptyList()
             }
+        }
+    }
+
+    /** 各音色线上是否可用；插件未实现该函数时返回空表（视为未知，不做标记） */
+    fun getVoiceAvailability(): Map<String, Boolean> {
+        val raw = runCatching {
+            engine.invokeMethod(editUiJsObject, FUNC_VOICE_AVAILABILITY)
+        }.getOrElse { e ->
+            logger.debug(e) { "getVoiceAvailability() failed" }
+            return emptyMap()
+        }
+
+        val scriptable = raw as? Scriptable ?: return emptyMap()
+        return scriptable.ids.associate { id ->
+            val name = id.toString()
+            name to (ScriptableObject.getProperty(scriptable, name)?.toString() != "false")
         }
     }
 
@@ -154,5 +191,12 @@ class TtsPluginUiEngineV2(context: Context, plugin: Plugin) : TtsPluginEngineV2(
         }
     }
 
-    data class Voice(val id: String, val name: String, val icon: String? = null)
+    data class LocaleItem(val id: String, val name: String, val available: Boolean)
+
+    data class Voice(
+        val id: String,
+        val name: String,
+        val icon: String? = null,
+        val available: Boolean = true,
+    )
 }

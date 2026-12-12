@@ -54,7 +54,7 @@ class PluginTtsViewModel(app: Application) : AndroidViewModel(app) {
 
     var isLoading by mutableStateOf(true)
 
-    val locales = mutableStateListOf<Pair<String, String>>()
+    val locales = mutableStateListOf<TtsPluginUiEngineV2.LocaleItem>()
     val voices = mutableStateListOf<TtsPluginUiEngineV2.Voice>()
 
     suspend fun load(

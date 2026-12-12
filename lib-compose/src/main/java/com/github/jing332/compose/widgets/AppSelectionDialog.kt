@@ -21,11 +21,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -61,6 +63,7 @@ fun AppSelectionDialog(
     values: List<Any>,
     entries: List<String>,
     icons: List<Any?> = emptyList(),
+    errorEntries: List<Boolean> = emptyList(),
     isLoading: Boolean = false,
     searchEnabled: Boolean = values.size > 5,
 
@@ -190,6 +193,9 @@ fun AppSelectionDialog(
                             val icon = icons.getOrNull(i)
                             val current = values[i]
                             val isSelected = onValueSame(value, current)
+                            val defaultColor = LocalContentColor.current
+                            val contentColor = if (errorEntries.getOrNull(i) == true)
+                                MaterialTheme.colorScheme.error else defaultColor
                             Row(
                                 Modifier
                                     .fillMaxWidth()
@@ -206,7 +212,9 @@ fun AppSelectionDialog(
                                     },
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                itemContent(isSelected, entry, icon, value)
+                                CompositionLocalProvider(LocalContentColor provides contentColor) {
+                                    itemContent(isSelected, entry, icon, value)
+                                }
                             }
                         }
                     }

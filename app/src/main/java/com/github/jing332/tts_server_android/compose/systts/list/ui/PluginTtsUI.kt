@@ -220,8 +220,9 @@ class PluginTtsUI : IConfigUI() {
                                 .padding(top = 4.dp),
                             labelText = stringResource(R.string.language),
                             value = tts.locale,
-                            values = vm.locales.map { it.first },
-                            entries = vm.locales.map { it.second },
+                            values = vm.locales.map { it.id },
+                            entries = vm.locales.map { it.name },
+                            errorEntries = vm.locales.map { !it.available },
                             onSelectedChange = { locale, _ ->
                                 Log.d("PluginTtsUI", "locale onSelectedChange: $locale")
                                 if (locale.toString().isBlank()) return@AppSpinner
@@ -243,6 +244,7 @@ class PluginTtsUI : IConfigUI() {
                             values = vm.voices.map { it.id },
                             entries = vm.voices.map { it.name },
                             icons = vm.voices.map { it.icon },
+                            errorEntries = vm.voices.map { !it.available },
                             onSelectedChange = { voice, name ->
                                 val lastName = vm.voices.find { it.id == tts.voice }?.name ?: ""
                                 onSysttsChange(
