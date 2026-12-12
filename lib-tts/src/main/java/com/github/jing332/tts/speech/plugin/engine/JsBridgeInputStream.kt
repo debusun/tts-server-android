@@ -134,7 +134,8 @@ class JsBridgeInputStream : InputStream() {
                 logger.debug { "close" }
 
                 try {
-                    if (length <= 0) errorCause = IOException("No data written")
+                    // 保留插件通过 error() 给出的真实原因，避免被覆盖成无意义的 No data written
+                    if (length <= 0 && errorCause == null) errorCause = IOException("No data written")
 
                     this@JsBridgeInputStream.close()
                 } catch (e: IOException) {

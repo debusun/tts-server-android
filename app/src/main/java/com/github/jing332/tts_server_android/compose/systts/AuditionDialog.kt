@@ -98,7 +98,8 @@ fun AuditionDialog(
                     onDismissRequest()
                 }
             } catch (e: IOException) {
-                error = e.cause.toString()
+                error = e.cause?.let { it.messageChain } ?: (e.message ?: e.messageChain)
+                logger.warn { e.stackTraceToString() }
             } catch (e: Exception) {
                 error = e.messageChain
                 logger.warn { e.stackTraceToString() }
